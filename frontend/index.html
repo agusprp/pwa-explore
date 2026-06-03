@@ -42,7 +42,11 @@
           <button id="writeNfcBtn" class="secondary">Tulis NFC</button>
         </div>
         <pre id="nfcOutput" class="output" hidden></pre>
-        <p class="hint">Web NFC hanya berjalan di Chrome Android via HTTPS.</p>
+        <p class="hint">
+          Web NFC (Chrome Android, HTTPS) hanya membaca data <strong>NDEF</strong>: UID, record,
+          encoding, &amp; raw hex. Tipe chip, memori, dan teknologi low-level (seperti app NFC Info)
+          butuh API native Android dan tidak tersedia di browser.
+        </p>
       </section>
 
       <!-- GPS -->

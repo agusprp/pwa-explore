@@ -131,6 +131,63 @@ function showNfc(text) {
   out.textContent = text;
 }
 
+// DataView/ArrayBuffer -> "AB CD 12" hex string.
+function toHex(dataView) {
+  if (!dataView) return '';
+  const bytes = new Uint8Array(dataView.buffer || dataView);
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+}
+
+// Extract every field Web NFC exposes for one NDEF record.
+function parseRecord(record) {
+  const data = record.data; // DataView (may be undefined for empty records)
+  const hex = toHex(data);
+  const byteLength = data ? data.byteLength : 0;
+
+  let decoded = null;
+  try {
+    if (record.recordType === 'text') {
+      decoded = new TextDecoder(record.encoding || 'utf-8').decode(data);
+    } else if (record.recordType === 'url' || record.recordType === 'absolute-url') {
+      decoded = new TextDecoder().decode(data);
+    } else if (record.recordType === 'mime' && /^text\//.test(record.mediaType || '')) {
+      decoded = new TextDecoder().decode(data);
+    }
+  } catch {
+    decoded = null;
+  }
+
+  return {
+    recordType: record.recordType, // text | url | mime | smart-poster | empty | unknown | external...
+    mediaType: record.mediaType || null, // e.g. "application/json" for mime records
+    id: record.id || null,
+    encoding: record.encoding || null, // text records: utf-8 / utf-16
+    lang: record.lang || null, // text records: "en", "id"...
+    byteLength,
+    value: decoded, // human-readable value if we could decode it
+    hex, // raw payload bytes
+  };
+}
+
+function renderNfc(serial, records) {
+  const lines = [];
+  lines.push('UID / Serial : ' + (serial || '(tidak tersedia)'));
+  lines.push('Jumlah record: ' + records.length);
+  records.forEach((r, i) => {
+    lines.push('');
+    lines.push(`── Record #${i + 1} ──`);
+    lines.push('  recordType : ' + r.recordType);
+    if (r.mediaType) lines.push('  mediaType  : ' + r.mediaType);
+    if (r.id) lines.push('  id         : ' + r.id);
+    if (r.encoding) lines.push('  encoding   : ' + r.encoding);
+    if (r.lang) lines.push('  lang       : ' + r.lang);
+    lines.push('  size       : ' + r.byteLength + ' byte');
+    if (r.value !== null) lines.push('  value      : ' + r.value);
+    lines.push('  raw (hex)  : ' + (r.hex || '(kosong)'));
+  });
+  showNfc(lines.join('\n'));
+}
+
 async function readNfc() {
   try {
     const reader = new NDEFReader();
@@ -138,21 +195,13 @@ async function readNfc() {
     setBadge($('nfcStatus'), 'menunggu tag…', 'warn');
     showNfc('Dekatkan tag NFC ke perangkat…');
 
-    reader.onreadingerror = () => showNfc('Gagal membaca tag.');
+    reader.onreadingerror = () => {
+      showNfc('Gagal membaca tag (tag tidak terbaca / bukan NDEF).');
+      setBadge($('nfcStatus'), 'error', 'err');
+    };
     reader.onreading = (event) => {
-      const records = [];
-      for (const record of event.message.records) {
-        let value = '';
-        if (record.recordType === 'text') {
-          value = new TextDecoder(record.encoding || 'utf-8').decode(record.data);
-        } else if (record.recordType === 'url') {
-          value = new TextDecoder().decode(record.data);
-        } else {
-          value = `[${record.recordType}]`;
-        }
-        records.push({ recordType: record.recordType, value });
-      }
-      showNfc('Serial: ' + (event.serialNumber || '?') + '\n' + JSON.stringify(records, null, 2));
+      const records = [...event.message.records].map(parseRecord);
+      renderNfc(event.serialNumber, records);
       setBadge($('nfcStatus'), 'terbaca', 'ok');
 
       fetch('/nfc/scan', {
