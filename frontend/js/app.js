@@ -173,6 +173,19 @@ function renderNfc(serial, records) {
   const lines = [];
   lines.push('UID / Serial : ' + (serial || '(tidak tersedia)'));
   lines.push('Jumlah record: ' + records.length);
+
+  // A tag with no real NDEF payload (single empty record, or none) is almost
+  // always a non-NDEF card (e-money, transit, access, bank). Web NFC can only
+  // expose its UID — the content needs a native Android app.
+  const hasData = records.some((r) => r.recordType !== 'empty' && r.byteLength > 0);
+  if (!hasData) {
+    lines.push('');
+    lines.push('⚠️  Kartu ini tidak punya data NDEF.');
+    lines.push('   Kemungkinan kartu e-money / transit / akses / bank.');
+    lines.push('   Web NFC hanya bisa membaca UID di atas; isi kartu');
+    lines.push('   (saldo, dll.) hanya terbaca lewat aplikasi native Android.');
+  }
+
   records.forEach((r, i) => {
     lines.push('');
     lines.push(`── Record #${i + 1} ──`);

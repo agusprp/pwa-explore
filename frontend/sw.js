@@ -1,6 +1,6 @@
 /* Service worker: offline app-shell cache + Web Push handling. */
 
-const CACHE = 'pwa-push-nfc-gps-v2';
+const CACHE = 'pwa-push-nfc-gps-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
